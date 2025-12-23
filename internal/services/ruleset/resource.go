@@ -115,6 +115,14 @@ func (r *RulesetResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 
+	// If rules were not specified in the original configuration (state rules is null),
+	// don't manage them in the update to allow cloudflare_ruleset_rule resources to manage them independently
+	if state.Rules.IsNull() {
+		// Keep rules as they are (null) to prevent this resource from managing rules
+		// This allows cloudflare_ruleset_rule resources to manage rules independently
+		data.Rules = state.Rules
+	}
+
 	dataBytes, err := data.MarshalJSONForUpdate(*state)
 	if err != nil {
 		resp.Diagnostics.AddError("failed to serialize http request", err.Error())

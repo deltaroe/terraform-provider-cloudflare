@@ -2,12 +2,75 @@
 page_title: "cloudflare_ruleset Resource - Cloudflare"
 subcategory: ""
 description: |-
-  
+  Manages Cloudflare rulesets containing rules for different phases.
 ---
 
 # cloudflare_ruleset (Resource)
 
+Manages Cloudflare rulesets. A ruleset contains rules that define actions to perform on matching traffic.
 
+## Important: Avoid Intermixing with cloudflare_ruleset_rule
+
+⚠️ **WARNING**: Do not intermix `cloudflare_ruleset` and `cloudflare_ruleset_rule` resources managing the same ruleset. Choose one approach:
+
+- **Option A** (Recommended for simple cases): Use `cloudflare_ruleset` to manage the entire ruleset including all rules
+- **Option B** (Recommended for modular management): Use `cloudflare_ruleset` to create the ruleset WITHOUT specifying `rules`, then use `cloudflare_ruleset_rule` to manage individual rules
+
+### How to Avoid Conflicts
+
+**Option A - Full ruleset management** (all rules in one place):
+```terraform
+resource "cloudflare_ruleset" "example" {
+  zone_id = var.zone_id
+  name    = "My ruleset"
+  phase   = "http_request_firewall_custom"
+  kind    = "zone"
+
+  rules = [
+    {
+      action     = "block"
+      expression = "(cf.threat_score > 50)"
+      ref        = "block_threats"
+    },
+    {
+      action     = "skip"
+      expression = "(ip.src in $internal_ips)"
+      ref        = "allow_internal"
+    }
+  ]
+}
+```
+
+**Option B - Modular rule management** (recommended when using `cloudflare_ruleset_rule`):
+```terraform
+# Create ruleset WITHOUT rules
+resource "cloudflare_ruleset" "example" {
+  zone_id = var.zone_id
+  name    = "My ruleset"
+  phase   = "http_request_firewall_custom"
+  kind    = "zone"
+  # No 'rules' specified - this is critical!
+}
+
+# Manage rules individually
+resource "cloudflare_ruleset_rule" "block_threats" {
+  zone_id    = var.zone_id
+  ruleset_id = cloudflare_ruleset.example.id
+  action     = "block"
+  expression = "(cf.threat_score > 50)"
+  ref        = "block_threats"
+}
+
+resource "cloudflare_ruleset_rule" "allow_internal" {
+  zone_id    = var.zone_id
+  ruleset_id = cloudflare_ruleset.example.id
+  action     = "skip"
+  expression = "(ip.src in $internal_ips)"
+  ref        = "allow_internal"
+}
+```
+
+For more information about using individual rule resources, see [`cloudflare_ruleset_rule`](./ruleset_rule.md).
 
 ## Example Usage
 
